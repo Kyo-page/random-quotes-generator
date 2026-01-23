@@ -2,20 +2,51 @@ import { useEffect, useState } from 'react';
 import { FaRandom } from 'react-icons/fa';
 import { BsChatRightQuoteFill } from 'react-icons/bs';
 
+const BASE_URL = "https://b13o.github.io/tech-quotes-api";
+
+async function getRandom() {
+  // Math.random() を使って1から100までの数字をランダムに作ります。
+  const id = Math.floor(Math.random() * 100) + 1;
+  // fetch を使って、その数字（ID）に対応する名言を取得します。
+  // await は「データのダウンロードが終わるまで待つ」という命令です。
+  const response = await fetch(`${BASE_URL}/api/quotes/${id}`);
+  return response.json();
+}
+
 export const RandomQuotesGenerator = () => {
+  // quote: 現在表示されている名言データが入る変数です。最初は何も入っていないので null です。
+  // setQuote: quote の中身を新しい名言に書き換えるための専用の関数です。
   const [quote, setQuote] = useState(null);
 
-  const getRandom = () => {
-    const id = Math.floor(Math.random() * 100) + 1;
-    fetch(`https://b13o.github.io/tech-quotes-api/api/quotes/${id}`)
-      .then((res) => res.json())
-      .then(setQuote);
-  };
-
-  // 最初に1回だけ実行
+  // useEffect は、「画面が表示された（または更新された）タイミングで実行したい処理」を記述する場所です。
   useEffect(() => {
-    getRandom();
-  }, []);
+    // この active 変数は、「通信が終わった時、まだこの画面は存在しているか？」を
+    // 確認するための旗（フラグ）です。
+    // 実行開始: active = true にして、データの取得を開始します。
+    let active = true;
+    getRandom().then((quote) => {
+      // 安全確認: 通信には時間がかかります。もし通信が終わる前にユーザーが別のページに移動してしまった場合、
+      // active は false になっています。そのため、if (active) のチェックで 
+      // setQuote（画面更新）をスキップし、消えた画面に対してデータを送ろうとするエラーを防いでいます。
+      if (active) {
+        setQuote(quote);
+      }
+    });
+    // 戻り値（return）: return () => { active = false; }; は、
+    // コンポーネントが消える（別のページへ移動するなど）直前に実行されます。
+    return () => {
+      active = false;
+    };
+    // 末尾にある [] は依存配列と呼ばれます。ここを空にすることで、
+    // 「このコンポーネントが最初に画面に現れた時（マウント時）に1回だけ実行する」という指示になります。 
+    // これがないと、画面が更新されるたびに何度もAPIを叩きに行ってしまい、無限ループになる危険があります。
+  }, []); // ← この空のカッコが重要！
+
+  const handleClick = () => {
+    getRandom().then((quote) => {
+      setQuote(quote);
+    });
+  };
 
   return (
     <>
@@ -28,7 +59,7 @@ export const RandomQuotesGenerator = () => {
         先人の知恵に触れて、モチベーションを高めましょう！
       </p>
       <div className="flex justify-center my-6">
-        <button className="btn flex items-center gap-2 " onClick={getRandom}>
+        <button className="btn flex items-center gap-2 " onClick={handleClick}>
           <FaRandom />
           <div>Generate</div>
         </button>
